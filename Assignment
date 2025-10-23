@@ -1,0 +1,118 @@
+# Import necessary libraries
+import tensorflow as tf
+from tensorflow.keras import layers, models
+import matplotlib.pyplot as plt
+import numpy as np
+
+# -----------------------------
+# 1. Load and Preprocess MNIST
+# -----------------------------
+# Load MNIST dataset from Keras (contains 60,000 training and 10,000 test images)
+(x_train, y_train), (x_test, y_test) = tf.keras.datasets.mnist.load_data()
+
+# Normalize pixel values to range [0, 1] for better training performance
+x_train = x_train.astype('float32') / 255.0
+x_test = x_test.astype('float32') / 255.0
+
+# Add a channel dimension (28x28 -> 28x28x1) because Conv2D expects 3D input per image
+x_train = np.expand_dims(x_train, -1)
+x_test = np.expand_dims(x_test, -1)
+
+# Convert labels to one-hot encoded vectors (e.g., 3 -> [0,0,0,1,0,0,0,0,0,0])
+y_train = tf.keras.utils.to_categorical(y_train, 10)
+y_test = tf.keras.utils.to_categorical(y_test, 10)
+
+# -----------------------------
+# 2. Define CNN Architecture
+# -----------------------------
+# Sequential model: layers stacked in order
+model = models.Sequential([
+    # First convolutional layer: 32 filters, 3x3 kernel, ReLU activation
+    layers.Conv2D(32, (3, 3), activation='relu', input_shape=(28, 28, 1)),
+    # Max pooling reduces spatial dimensions (downsampling)
+    layers.MaxPooling2D((2, 2)),
+
+    # Second convolutional layer: 64 filters, 3x3 kernel
+    layers.Conv2D(64, (3, 3), activation='relu'),
+    layers.MaxPooling2D((2, 2)),
+
+    # Flatten converts 2D feature maps into 1D vector for Dense layers
+    layers.Flatten(),
+
+    # Dropout randomly disables neurons during training to prevent overfitting
+    layers.Dropout(0.5),
+
+    # Fully connected layer with 128 neurons
+    layers.Dense(128, activation='relu'),
+
+    # Output layer: 10 neurons (digits 0-9), softmax for probability distribution
+    layers.Dense(10, activation='softmax')
+])
+
+# -----------------------------
+# 3. Compile the Model
+# -----------------------------
+# Adam optimizer for adaptive learning rate
+# Loss: categorical crossentropy for multi-class classification
+# Metric: accuracy to measure performance
+model.compile(optimizer='adam', loss='categorical_crossentropy', metrics=['accuracy'])
+
+# -----------------------------
+# 4. Train the Model
+# -----------------------------
+# Early stopping stops training if validation loss doesn't improve for 3 epochs
+early_stopping = tf.keras.callbacks.EarlyStopping(monitor='val_loss', patience=3)
+
+# Train on 80% of training data, validate on 20%
+history = model.fit(x_train, y_train, epochs=10, batch_size=128,
+                    validation_split=0.2, callbacks=[early_stopping])
+
+# -----------------------------
+# 5. Evaluate on Test Set
+# -----------------------------
+loss, acc = model.evaluate(x_test, y_test)
+print(f"Test Accuracy: {acc:.4f}, Test Loss: {loss:.4f}")
+
+# -----------------------------
+# 6. Visualize Training History
+# -----------------------------
+plt.figure(figsize=(10, 5))
+
+# Accuracy plot
+plt.subplot(1, 2, 1)
+plt.plot(history.history['accuracy'], label='Train Accuracy')
+plt.plot(history.history['val_accuracy'], label='Validation Accuracy')
+plt.title('Accuracy over Epochs')
+plt.xlabel('Epoch')
+plt.ylabel('Accuracy')
+plt.legend()
+
+# Loss plot
+plt.subplot(1, 2, 2)
+plt.plot(history.history['loss'], label='Train Loss')
+plt.plot(history.history['val_loss'], label='Validation Loss')
+plt.title('Loss over Epochs')
+plt.xlabel('Epoch')
+plt.ylabel('Loss')
+plt.legend()
+
+plt.savefig('training_history.png')
+plt.show()
+
+# -----------------------------
+# 7. Visualize Filters
+# -----------------------------
+# Extract weights from first Conv layer
+filters, _ = model.layers[0].get_weights()
+# Normalize filter values for visualization
+filters = (filters - filters.min()) / (filters.max() - filters.min())
+
+# Plot first 32 filters
+fig, axes = plt.subplots(4, 8, figsize=(8, 4))
+for i, ax in enumerate(axes.flat):
+    ax.imshow(filters[:, :, 0, i], cmap='gray')
+    ax.axis('off')
+plt.suptitle('First Conv Layer Filters')
+plt.savefig('filters_visualization.png')
+plt.show()
+``
